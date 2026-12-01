@@ -1,30 +1,112 @@
-# WhatsApp Digest
+<h1 align="center">WhatsApp Digest</h1>
 
-An Edge extension that summarizes the WhatsApp Web chats you pick, with Claude Code running on your own machine and subscription.
+<h3 align="center">Pick a few WhatsApp chats, get a summary, a task board and draft replies</h3>
 
-- **Popup** (toolbar button): pick the model (Haiku, Sonnet or Opus) and effort (low by default), how far back to look, and one or more chats, then press "סכם". Groups inside a community are listed by their own name, with the community name under it.
-- **Dashboard** (extension page, opens when a run finishes): task board (today / this week / no date / done), who is waiting for your reply with a draft reply and a copy button, and a summary per chat. Earlier runs stay in a history menu.
-- **Native host** (`host/`): Edge starts it when the extension connects. It runs `claude -p` with no tools and a JSON schema, and returns the result.
+<p align="center">
+  <b>Your signed-in WhatsApp Web</b> · <b>runs on your own machine</b> · <b>no extra API bill</b> · <b>Hebrew-ready</b>
+</p>
 
-## How it reads WhatsApp
+<p align="center">
+  <img alt="browser: Chromium (Edge, Chrome, Brave)" src="https://img.shields.io/badge/browser-Chromium%20(Edge%2C%20Chrome%2C%20Brave)-0078D4?logo=googlechrome&logoColor=white">
+  <img alt="OS: Windows" src="https://img.shields.io/badge/OS-Windows-0078D4?logo=windows&logoColor=white">
+  <img alt="Node.js 18+" src="https://img.shields.io/badge/node-18%2B-339933?logo=nodedotjs&logoColor=white">
+  <img alt="summaries: Claude Code" src="https://img.shields.io/badge/summaries-Claude%20Code-d97757">
+  <img alt="status: prototype" src="https://img.shields.io/badge/status-prototype-f59e0b">
+</p>
 
-It reads the DOM of the WhatsApp Web tab that is already signed in: no extra linked device, no unofficial library. It never types or sends anything. To read a chat it has to open it, so **reading a chat marks it as read** (blue ticks). While it collects, it switches to the WhatsApp tab, because a background tab does not load older messages, and then switches back.
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#how-to-use-it">How to use it</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#privacy-and-limits">Privacy and limits</a> ·
+  <a href="#troubleshooting">Troubleshooting</a>
+</p>
 
-Message text goes to Claude through Claude Code. The extension stores only the results (in `chrome.storage.local`), not the messages. `host/host.log` records counts, model and timings, never message text.
+---
 
-## Setup
+A browser extension for WhatsApp Web. You tick the chats you care about and how far back to look
+(an hour, a day, a week), press **סכם**, and a dashboard opens with:
 
-1. `powershell -ExecutionPolicy Bypass -File install.ps1`: writes `host/config.json`, `host/run-host.bat` and the host manifest, and registers it under `HKCU\Software\Microsoft\Edge\NativeMessagingHosts`.
-2. `edge://extensions` → Developer mode → Load unpacked → the `extension` folder. The extension ID is pinned by the key in `manifest.json` (`cgofljpomdfamoggpdgmfdafjdccmdla`).
-3. Claude Code must be signed in: `claude auth login`.
+- **A short overview** of what happened in those chats.
+- **A task board**: today, this week, no date, done. Tasks come from what people asked of you and what you promised.
+- **Who is waiting for your reply**, with a draft reply you can edit and copy.
+- **A summary per chat**, including groups inside a community.
 
-`node tools/test-host.js summarize claude-haiku-5-5` exercises the host with made-up messages.
+The summarizing is done by [Claude Code](https://claude.com/claude-code) running on your computer, on the
+subscription you already have, so there is no separate API bill. You choose the model and how hard it thinks.
 
-## When WhatsApp changes its page
+## Quick start
 
-The popup's "אבחון" button writes the structure of the page (counts and masked patterns, no names or text) to `host/host.log`. The selectors live in `extension/content.js`.
+You need:
+
+- **Windows** with a Chromium browser: Edge, Chrome or Brave.
+- **[Node.js](https://nodejs.org) 18 or newer.**
+- **[Claude Code](https://claude.com/claude-code)**, installed and signed in (`claude auth login`).
+
+Then:
+
+1. **Get the code**
+   ```powershell
+   git clone https://github.com/avi720/whatsapp-digest.git
+   cd whatsapp-digest
+   ```
+2. **Connect the extension to your computer** (once, no admin rights needed):
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File install.ps1
+   ```
+   It finds Node and Claude Code and registers a small local helper that the browser is allowed to start.
+3. **Load the extension**: open your browser's extensions page (`edge://extensions`, `chrome://extensions` or
+   `brave://extensions`), turn on **Developer mode**, click **Load unpacked** and pick the `extension` folder.
+4. **Restart the browser completely** (close every window), so it picks up the helper.
+5. Open [web.whatsapp.com](https://web.whatsapp.com) and sign in as usual.
+
+Pin the extension to the toolbar so it is one click away.
+
+## How to use it
+
+1. Click the extension's button. The green dot means the local helper and Claude Code are reachable.
+2. Choose the **model** (Haiku is fastest, Opus is the most thorough), the **effort** (low is the default and
+   is enough for most chats) and **how far back** to look.
+3. Tick one or more chats. Type in the search box to filter; groups inside a community show the community
+   name under them.
+4. Press **סכם**. The extension switches to the WhatsApp tab for a few seconds, reads the chats, switches back,
+   and opens the dashboard when the summary is ready.
+
+Earlier runs stay in the dashboard's history menu. Tick a task to move it to **done**.
+
+## How it works
+
+```text
+WhatsApp Web tab ──► extension ──► local helper (Node) ──► claude -p ──► dashboard
+  reads the page      owns the run    builds the transcript     returns JSON
+```
+
+- The extension reads the WhatsApp Web page you are already signed in to. It does not add a linked device or
+  use an unofficial WhatsApp library, and it never types or sends anything.
+- The local helper (`host/host.js`) gets the messages from the browser through native messaging and runs
+  Claude Code with no tools and a fixed JSON format, so the answer always fits the dashboard.
+- The model is told it only sees the chats you picked, so the overview talks about those chats and nothing else.
+
+## Privacy and limits
+
+- **Reading a chat marks it as read.** To read a chat the extension has to open it, and WhatsApp then sends
+  read receipts. Picking chats you have already read avoids surprises.
+- **The text of the chats you pick goes to Claude** through Claude Code, including messages from other people.
+- **Only results are stored**, in the browser's extension storage. The helper's log (`host/host.log`) records
+  counts, model and timings, never message text.
+- **WhatsApp changes its page from time to time**, and reading can break until the selectors are updated.
+  The popup's **אבחון** button writes a structure report (counts and masked patterns, no names or text) to
+  `host/host.log` to help fix it.
+- Automated reading of WhatsApp Web is against WhatsApp's terms. The extension only reads, only the chats you
+  pick, and only when you press the button, but the risk is yours.
 
 ## Troubleshooting
 
-- **"Specified native messaging host not found"**: run `install.ps1` again, then quit Edge completely and reopen it. After an Edge update the extension's background code can keep running an old copy until a full restart.
-- **Chat list shows the previous run's chats**: Edge froze the WhatsApp tab in the background. Pressing "סכם" wakes it.
+| What you see | What to do |
+|---|---|
+| Red dot, "Specified native messaging host not found" | Run `install.ps1` again, then close the browser completely and reopen it. After a browser update it can keep running an old copy of the extension until a full restart. |
+| "Claude Code לא מחובר" | Run `claude auth login` in a terminal. |
+| The chat list shows chats from the previous run | The browser put the WhatsApp tab to sleep. Pressing **סכם** wakes it. |
+| A chat can't be opened or no messages are found | WhatsApp probably changed its page: press **אבחון** and look at `host/host.log`. |
+
+To test the helper without a browser: `node tools/test-host.js summarize claude-haiku-5-5`.

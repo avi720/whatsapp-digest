@@ -1,4 +1,4 @@
-# Registers the native messaging host with Edge for the current user (no admin needed).
+# Registers the native messaging host with Edge, Chrome and Brave for the current user (no admin needed).
 # Run again after moving the folder or reinstalling Node / Claude Code.
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -25,11 +25,15 @@ $manifest = [ordered]@{
 }
 [IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json), $utf8)
 
-$key = "HKCU:\Software\Microsoft\Edge\NativeMessagingHosts\$name"
-New-Item -Path $key -Force | Out-Null
-Set-ItemProperty -Path $key -Name '(default)' -Value $manifestPath
+# Edge, Chrome and Brave each look under their own key; registering all three is harmless.
+$browsers = @('Microsoft\Edge', 'Google\Chrome', 'BraveSoftware\Brave-Browser')
+foreach ($b in $browsers) {
+  $key = "HKCU:\Software\$b\NativeMessagingHosts\$name"
+  New-Item -Path $key -Force | Out-Null
+  Set-ItemProperty -Path $key -Name '(default)' -Value $manifestPath
+}
 
 Write-Host "Node:         $node"
 Write-Host "Claude Code:  $claude"
 Write-Host "Extension ID: $extId"
-Write-Host "Host manifest registered at $key"
+Write-Host "Host registered for: $($browsers -join ', ')"
