@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "WhatsApp Digest",
+  "version": "0.1.0",
+  "description": "Summarize selected WhatsApp Web chats with Claude Code running locally.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmx96pr5AsgYomRS5lgCLrIHXdXH1cOVIUL+LoCxh4LLJ19bQvy+U73Pou7LoHDHwDazQuJnbYdaDHijqQZW8f0G1wpMOih0nKFXjzDXypf6SH7gepNV9RDtaxcR16zO6xvAfPS35cm4fJgpGWFCaeIx11dj++QD1eIHF1UiR+mRppYBN9g+wfdO7zSxznZWaMD5rhp2TDPvzAKg9ORmm+qZGtgQBeAn7VbD3bnheOI375A4Dzk6bg/3Fp5Q//wLi92ynElmWznuSJvBz29gdVYzjbcMHe4kRu8QAD1WXwSpHU7I7eCEx6ztdoiXf0sAUYKx6XNjXfzaLBTaHaKHKUwIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "storage",
+    "unlimitedStorage",
+    "tabs",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://web.whatsapp.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "WhatsApp Digest",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://web.whatsapp.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

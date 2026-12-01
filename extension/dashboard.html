@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WhatsApp Digest</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1>WhatsApp Digest</h1>
+      <p id="runMeta" class="muted"></p>
+    </div>
+    <div class="top-tools">
+      <label class="muted">ריצה
+        <select id="runSelect"></select>
+      </label>
+    </div>
+  </header>
+  <p id="status" class="status-line" hidden></p>
+
+  <main id="content">
+    <section id="empty" class="empty" hidden>
+      <h2>עוד אין סיכומים</h2>
+      <p class="muted">פתח את web.whatsapp.com, לחץ על כפתור התוסף, בחר צ'אטים וטווח זמן ולחץ "סכם".</p>
+    </section>
+
+    <section id="overviewSec" class="card overview" hidden>
+      <h2>בקצרה</h2>
+      <p id="overview"></p>
+    </section>
+
+    <section id="boardSec" hidden>
+      <h2>לוח משימות</h2>
+      <div class="board">
+        <div class="col" data-col="today"><h3>היום <span class="count"></span></h3><div class="cards"></div></div>
+        <div class="col" data-col="week"><h3>השבוע <span class="count"></span></h3><div class="cards"></div></div>
+        <div class="col" data-col="none"><h3>בלי תאריך <span class="count"></span></h3><div class="cards"></div></div>
+        <div class="col" data-col="done"><h3>בוצע <span class="count"></span></h3><div class="cards"></div></div>
+      </div>
+    </section>
+
+    <section id="waitingSec" hidden>
+      <h2>מחכים לתשובה <span id="waitingCount" class="count"></span></h2>
+      <div id="waiting" class="grid"></div>
+    </section>
+
+    <section id="chatsSec" hidden>
+      <h2>סיכום לפי צ'אט</h2>
+      <div id="chatSummaries" class="grid"></div>
+    </section>
+  </main>
+  <script src="dashboard.js"></script>
+</body>
+</html>

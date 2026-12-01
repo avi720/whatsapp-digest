@@ -1,0 +1,18 @@
+body.popup { width: 340px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.bar { display: flex; align-items: center; justify-content: space-between; }
+.bar h1 { font-size: 16px; margin: 0; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.row2 select { min-width: 0; width: 100%; }
+.row2 label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.chats { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.chats-head { display: flex; gap: 6px; }
+.chats-head input { flex: 1; min-width: 0; }
+.chat-list { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; }
+.chat { display: flex; align-items: center; gap: 8px; padding: 5px 4px; border-radius: 6px; cursor: pointer; }
+.chat:hover { background: var(--surface-2); }
+.chat .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat .community { display: block; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.chats-foot { display: flex; justify-content: space-between; font-size: 12px; }
+.note { margin: 0; font-size: 12px; color: var(--warn); }
+.status { margin: 0; font-size: 12px; min-height: 1em; }
+.foot { display: flex; justify-content: space-between; font-size: 13px; }
