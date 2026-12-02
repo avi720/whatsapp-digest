@@ -20,7 +20,7 @@ node tools/test-host.js summarize claude-haiku-5-5
 node --check extension/content.js
 ```
 
-After editing extension files, reload the extension in `edge://extensions` / `chrome://extensions`. A browser that was updated in the background can keep running an old copy of `background.js` until it is fully restarted.
+When loaded unpacked, the extension reloads itself within seconds of a file change (`extension/dev-reload.js`, skipped during a run); a reload in `edge://extensions` is only needed the first time. A browser that was updated in the background can keep running an old copy of `background.js` until it is fully restarted.
 
 ## Architecture
 
@@ -46,4 +46,5 @@ The popup's "אבחון" button writes a structure report (counts and masked pat
 
 - `host/host.log` must never contain message text, only counts, model, timings and errors.
 - `extension/manifest.json` carries a fixed `key` (from `tools/gen-key.js`) so the extension ID, and the host manifest's `allowed_origins`, stay `cgofljpomdfamoggpdgmfdafjdccmdla`.
+- Everything `content.js` does on the page runs at a person's pace: random pauses (`pause(min, max)`), partial scroll steps, a 5-15 s break between chats and at most 25 history loads per chat. Keep new page interactions slow and random to lower the risk of WhatsApp flagging the account.
 - User-facing strings are Hebrew (RTL pages); code and comments are English.

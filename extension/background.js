@@ -2,13 +2,18 @@
 const HOST = 'com.whatsapp_digest.host';
 const MAX_RUNS = 30;
 let running = false;
+self.isRunBusy = () => running;
+importScripts('dev-reload.js');
 
 async function setStatus(status) {
   await chrome.storage.local.set({ status: { ...status, at: Date.now() } });
 }
 
 async function whatsappTab() {
-  const [tab] = await chrome.tabs.query({ url: 'https://web.whatsapp.com/*' });
+  // With several WhatsApp tabs, use one that is not asleep (discarded), the most recently used first.
+  const tabs = await chrome.tabs.query({ url: 'https://web.whatsapp.com/*', windowType: 'normal' });
+  tabs.sort((a, b) => (a.discarded - b.discarded) || ((b.lastAccessed || 0) - (a.lastAccessed || 0)));
+  const [tab] = tabs;
   if (!tab) throw new Error('פתח את web.whatsapp.com בטאב ב-Edge ונסה שוב');
   return tab;
 }
@@ -94,7 +99,13 @@ async function run({ chats, sinceMs, rangeLabel, model, effort = 'low' }) {
   try {
     await setStatus({ state: 'running', text: 'אוסף הודעות מוואטסאפ ווב' });
     const collected = await withWhatsappVisible(async () => {
-      const res = await toContent({ type: 'collect', chats, sinceMs });
+      // One call per chat: Chrome stops a service worker whose single call runs past 5 minutes,
+      // and a slow, human-paced run over many chats can take longer than that.
+      const res = { chats: [] };
+      for (const [i, title] of chats.entries()) {
+        const one = await toContent({ type: 'collect', chats: [title], sinceMs, pauseFirst: i > 0 });
+        res.chats.push(...one.chats);
+      }
       await setStatus({ state: 'running', text: 'מעדכן את רשימת הצ\'אטים' });
       const list = await toContent({ type: 'listChats', scan: true, max: 150 }).catch(() => null);
       if (list) await rememberChats(list.chats);

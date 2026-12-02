@@ -7,6 +7,10 @@
   window.__waDigestAlive = () => !!chrome.runtime?.id;
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Human pace: every wait is random within a range, never a fixed beat.
+  const rand = (min, max) => min + Math.random() * (max - min);
+  const pause = (min, max) => sleep(rand(min, max));
+  const MAX_HISTORY_ROUNDS = 25;  // history loads per chat
   const BIDI = /[‎‏‪-‮⁦-⁩]/g;
 
   // ---------- chat list ----------
@@ -48,7 +52,7 @@
 
   function scrollStep(el, dir) {
     const before = el.scrollTop;
-    el.scrollTop = before + dir * Math.max(200, el.clientHeight * 0.8);
+    el.scrollTop = before + dir * Math.max(200, el.clientHeight * rand(0.5, 0.85));
     return el.scrollTop !== before;
   }
 
@@ -66,14 +70,14 @@
       return [...seen.values()];
     }
     pane.scrollTop = 0;
-    await sleep(250);
-    for (let i = 0; i < 40 && seen.size < max; i++) {
+    await pause(400, 900);
+    for (let i = 0; i < 25 && seen.size < max; i++) {
       for (const row of chatRows()) {
         const { title, community } = rowInfo(row);
         if (title && !seen.has(title)) seen.set(title, { title, community, unread: rowUnread(row) });
       }
       if (!scrollStep(pane, 1)) break;
-      await sleep(250);
+      await pause(700, 1600);
     }
     pane.scrollTop = 0;
     return [...seen.values()].slice(0, max);
@@ -121,16 +125,24 @@
     if (isOpen(title)) return;
     const pane = chatPane();
     if (!pane) throw new Error('רשימת השיחות לא נמצאה');
-    pane.scrollTop = 0;
-    await sleep(250);
-    for (let i = 0; i < 60; i++) {
-      const row = findRow(title);
+    // Rows already rendered first; only if the chat is further down, scroll there at a reading pace.
+    let row = findRow(title);
+    if (!row && pane.scrollTop > 0) {
+      pane.scrollTop = 0;
+      await pause(600, 1200);
+    }
+    for (let i = 0; i < 30; i++) {
+      row = row || findRow(title);
       if (row) {
-        row.scrollIntoView({ block: 'center' });
-        await sleep(150);
+        const r = row.getBoundingClientRect(), p = pane.getBoundingClientRect();
+        if (r.top < p.top || r.bottom > p.bottom) {
+          row.scrollIntoView({ block: 'nearest' });
+          await pause(300, 700);
+        }
+        await pause(400, 1100); // the moment a person spends finding the row
         clickRow(row);
         for (let t = 0; t < 40; t++) {
-          await sleep(150);
+          await sleep(200);
           if (isOpen(title) && messageNodes().length) return;
         }
         if (isOpen(title)) return; // empty chat
@@ -138,7 +150,7 @@
         throw new Error(`לא הצלחתי לפתוח את "${title}" (${JSON.stringify(why)})`);
       }
       if (!scrollStep(pane, 1)) break;
-      await sleep(250);
+      await pause(700, 1600);
     }
     throw new Error(`השיחה "${title}" לא נמצאה ברשימה`);
   }
@@ -278,21 +290,32 @@
     return null;
   }
 
+  // Scrolls up in partial steps, like reading back, with a random pause after each batch loads.
   async function loadBack(sinceMs, report) {
-    for (let round = 0; round < 80; round++) {
+    for (let round = 0; round < MAX_HISTORY_ROUNDS; round++) {
       const oldest = parseAll().find((m) => m.time);
       if (oldest && oldest.time < sinceMs) return 'reached';
       const sc = messageScroller();
       if (!sc) return 'no-scroller';
       const before = messageNodes().length;
-      sc.scrollTop = 0;
       let grown = false;
-      for (let t = 0; t < 25; t++) {
-        await sleep(200);
-        if (messageNodes().length > before) { grown = true; break; }
+      for (let step = 0; step < 6 && !grown; step++) {
+        sc.scrollTop = Math.max(0, sc.scrollTop - sc.clientHeight * rand(0.6, 0.95));
+        for (let t = 0; t < 12; t++) {
+          await sleep(250);
+          if (messageNodes().length > before) { grown = true; break; }
+        }
+        if (!grown && sc.scrollTop === 0) {
+          for (let t = 0; t < 12 && !grown; t++) {
+            await sleep(250);
+            grown = messageNodes().length > before;
+          }
+          if (!grown) return 'start-of-history';
+        }
       }
       if (!grown) return 'start-of-history';
       report?.(`טוען היסטוריה (${messageNodes().length} הודעות)`);
+      await pause(1500, 4000);
     }
     return 'max-rounds';
   }
@@ -385,7 +408,13 @@
         case 'diagnose': return { ok: true, diagnostics: diagnose(msg.probe) };
         case 'collect': {
           const chats = [];
-          for (const title of msg.chats) chats.push(await collectChat(title, msg.sinceMs, report));
+          for (const [i, title] of msg.chats.entries()) {
+            if (i || msg.pauseFirst) {
+              report(`הפסקה קצרה לפני "${title}"`);
+              await pause(5000, 15000);
+            }
+            chats.push(await collectChat(title, msg.sinceMs, report));
+          }
           return { ok: true, chats };
         }
         default: return { ok: false, error: `unknown message ${msg.type}` };

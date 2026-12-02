@@ -41,7 +41,8 @@ You need:
 
 - **Windows** with a Chromium browser: Edge, Chrome or Brave.
 - **[Node.js](https://nodejs.org) 18 or newer.**
-- **[Claude Code](https://claude.com/claude-code)**, installed and signed in (`claude auth login`).
+- **[Claude Code](https://claude.com/claude-code)**, installed and signed in (`claude auth login`). This is the
+  only model CLI supported today; see [Other model CLIs](#other-model-clis).
 
 Then:
 
@@ -86,6 +87,23 @@ WhatsApp Web tab ──► extension ──► local helper (Node) ──► cla
 - The local helper (`host/host.js`) gets the messages from the browser through native messaging and runs
   Claude Code with no tools and a fixed JSON format, so the answer always fits the dashboard.
 - The model is told it only sees the chats you picked, so the overview talks about those chats and nothing else.
+
+### Other model CLIs
+
+Nothing in the extension depends on Claude: it hands the messages to the local helper and renders whatever JSON
+comes back. Only the helper's call to the CLI is Claude-specific, so supporting another CLI means adding a
+branch to `runClaude` / `handle` in `host/host.js` and making `install.ps1` find that CLI instead of `claude`.
+What differs per CLI:
+
+| | Claude Code | Codex CLI | Gemini CLI |
+|---|---|---|---|
+| Sign in | `claude auth login` | `codex login` | run `gemini` once and pick Google sign-in |
+| Non-interactive call | `claude -p` | `codex exec` | `gemini -p` |
+| Forced JSON shape | `--json-schema` | `--output-schema <file>` | none: ask for JSON in the prompt and validate it |
+| Turning tools off | `--tools ""` | `--sandbox read-only` | `--approval-mode default`, no tools allowed |
+| Model choice in the popup | Haiku / Sonnet / Opus | that CLI's model names | that CLI's model names |
+
+Pull requests that add one of these are welcome.
 
 ## Privacy and limits
 
