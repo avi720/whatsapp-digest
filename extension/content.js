@@ -255,7 +255,20 @@
     } else {
       return null;
     }
-    return { outgoing, sender: outgoing ? 'אני' : sender, time, label, text };
+    const { links, preview } = linksOf(row, text);
+    return { outgoing, sender: outgoing ? 'אני' : sender, time, label, text, links, preview };
+  }
+
+  // Links in a message, plus the text of WhatsApp's link preview card (site title and description),
+  // so the summary can say what each link is about without opening it.
+  function linksOf(row, text) {
+    const links = [...new Set([...row.querySelectorAll('a[href^="http"]')].map((a) => a.href)
+      .filter((u) => !/^https:\/\/(web\.)?whatsapp\.com\//.test(u)))].slice(0, 5);
+    if (!links.length) return { links, preview: '' };
+    let rest = textOf(row);
+    if (text) rest = rest.replace(text, ' ');
+    rest = rest.replace(/\d{1,2}:\d{2}\s*([AaPp]\.?[Mm]\.?)?/g, ' ').replace(/\s+/g, ' ').trim();
+    return { links, preview: rest.slice(0, 300) };
   }
 
   // Media has no full timestamp, only "13:29" in the bubble: take the date of the message before it.
@@ -327,7 +340,7 @@
     const messages = parseAll()
       .filter((m) => m.time && m.time >= sinceMs && m.text)
       .slice(-1500)
-      .map(({ outgoing, sender, time, text }) => ({ outgoing, sender, time, text: text.slice(0, 4000) }));
+      .map(({ outgoing, sender, time, text, links, preview }) => ({ outgoing, sender, time, text: text.slice(0, 4000), links, preview }));
     const row = findRow(title);
     return { title, community: row ? rowInfo(row).community : '', isGroup: openChatIsGroup(), loaded: how, messages };
   }

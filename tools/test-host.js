@@ -11,7 +11,10 @@ const fake = {
       { outgoing: false, sender: 'דנה', time: now - 3 * 3600e3, text: 'היי, אפשר לקבל את הצעת המחיר המעודכנת עד מחר בבוקר?' } ] },
     { title: 'ועד הבית', isGroup: true, messages: [
       { outgoing: false, sender: 'יוסי', time: now - 5 * 3600e3, text: 'ניתוק מים ביום שלישי בין 9:00 ל-12:00' },
-      { outgoing: false, sender: 'רינה', time: now - 4 * 3600e3, text: 'מי שעוד לא שילם 50 ש"ח לגינון, עד יום חמישי בבקשה' } ] },
+      { outgoing: false, sender: 'רינה', time: now - 4 * 3600e3, text: 'מי שעוד לא שילם 50 ש"ח לגינון, עד יום חמישי בבקשה' },
+      { outgoing: false, sender: 'משה', time: now - 2 * 3600e3, text: 'מישהו מכיר אינסטלטור טוב באזור?' },
+      { outgoing: false, sender: 'יוסי', time: now - 1 * 3600e3, text: 'הודעת החברה: https://example.com/water-notice',
+        links: ['https://example.com/water-notice'], preview: 'הודעה על עבודות תחזוקה בצנרת המים בשכונה' } ] },
   ],
 };
 const child = spawn('cmd.exe', ['/c', path.join(__dirname, '..', 'host', 'run-host.bat'), 'chrome-extension://test/']);

@@ -93,6 +93,33 @@ function chatCard(c, stats) {
     for (const x of c.highlights) ul.append(el('li', null, x));
     card.append(ul);
   }
+  if (c.sideTopics?.length) {
+    card.append(el('div', 'sub-label', 'נושאים נוספים'));
+    const ul = el('ul');
+    for (const x of c.sideTopics) ul.append(el('li', null, x));
+    card.append(ul);
+  }
+  if (c.links?.length) {
+    card.append(el('div', 'sub-label', 'קישורים'));
+    const ul = el('ul', 'links');
+    for (const l of c.links) {
+      const li = el('li');
+      // Only plain web links become clickable; everything the model wrote is shown as text.
+      if (/^https?:\/\//i.test(l.url)) {
+        const a = el('a', null, l.url.replace(/^https?:\/\/(www\.)?/i, '').slice(0, 60));
+        a.href = l.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.title = l.url;
+        li.append(a);
+      } else {
+        li.append(el('span', null, l.url));
+      }
+      li.append(el('span', 'meta', ` · ${[l.from, l.about].filter(Boolean).join(' · ')}`));
+      ul.append(li);
+    }
+    card.append(ul);
+  }
   return card;
 }
 

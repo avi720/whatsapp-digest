@@ -54,7 +54,9 @@ Messages the user sent are marked "אני". Times are the user's local time.
 
 Return:
 - overview: 2-4 sentences on what matters most across all chats in this period.
-- chats: one entry per chat, in the order given: a short summary (2-4 sentences) and up to 5 highlights (decisions, dates, amounts, asks). isGroup as given.
+- chats: one entry per chat, in the order given: a short summary (2-4 sentences) of the main conversation and up to 5 highlights (decisions, dates, amounts, asks). isGroup as given.
+  sideTopics: short messages on other subjects that are not part of the main conversation (a single question, an announcement, a one-off tip): one line each saying who and what. Do not repeat what the summary covers.
+  links: every link shared in the chat (deduplicated), with url exactly as given, from (who shared it) and about: one short sentence on what it is, based on the preview text and the surrounding messages. If that is not enough to tell, say so briefly; never guess.
 - awaitingReply: people who asked the user something or are waiting on the user, where the user has not answered after that message. Skip greetings and messages that need no answer. For each: who (from), what they want (request), urgent if time-sensitive, lastMessageAt as written in the transcript, and draftReply: a short, natural reply the user could send, in the language and tone of that chat, without inventing facts the user did not give (use a placeholder like [שעה] when a detail is missing).
 - tasks: concrete things the user needs to do, taken from the chats (including what the user promised). due: "today" if it is for today or overdue, "week" if within the next 7 days, otherwise "none". dueText: the deadline as stated, if any. details: one short line of context.
 Do not invent tasks or requests that are not in the chats. Empty arrays are fine.`;
@@ -72,8 +74,17 @@ const SCHEMA = {
           isGroup: { type: 'boolean' },
           summary: { type: 'string' },
           highlights: { type: 'array', items: { type: 'string' } },
+          sideTopics: { type: 'array', items: { type: 'string' } },
+          links: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: { url: { type: 'string' }, from: { type: 'string' }, about: { type: 'string' } },
+              required: ['url', 'about'],
+            },
+          },
         },
-        required: ['chat', 'isGroup', 'summary', 'highlights'],
+        required: ['chat', 'isGroup', 'summary', 'highlights', 'sideTopics', 'links'],
       },
     },
     awaitingReply: {
@@ -126,7 +137,8 @@ function buildPrompt({ now, rangeLabel, chats }) {
   for (const c of chats) {
     lines.push(`=== chat: ${c.title} (${c.isGroup ? 'group' : 'private'}${c.community ? `, in community ${c.community}` : ''}) ===`);
     for (const m of c.messages) {
-      lines.push(`[${stamp(m.time)}] ${m.outgoing ? 'אני' : m.sender || c.title}: ${m.text.replace(/\n/g, ' ⏎ ')}`);
+      const links = m.links?.length ? ` [links: ${m.links.join(' ')}${m.preview ? ` | preview: ${m.preview}` : ''}]` : '';
+      lines.push(`[${stamp(m.time)}] ${m.outgoing ? 'אני' : m.sender || c.title}: ${m.text.replace(/\n/g, ' ⏎ ')}${links}`);
     }
     lines.push('');
   }

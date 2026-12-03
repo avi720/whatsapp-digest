@@ -37,3 +37,6 @@ h3 { font-size: 14px; margin: 0 0 10px; display: flex; align-items: center; gap:
 .empty { text-align: center; padding: 60px 0; }
 @media (max-width: 900px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .board { grid-template-columns: 1fr; } body { padding: 16px; } }
+.chat-sum .sub-label { margin-top: 12px; font-size: 12px; font-weight: 600; opacity: 0.7; }
+.chat-sum ul.links a { direction: ltr; unicode-bidi: isolate; color: inherit; text-decoration: underline; }
+.chat-sum ul.links li { overflow-wrap: anywhere; }
