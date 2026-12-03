@@ -288,6 +288,7 @@
         }
       }
       if (m.time) last = m.time;
+      m.id = row.getAttribute('data-id') || row.querySelector('[data-id]')?.getAttribute('data-id') || '';
       out.push(m);
     }
     return out;
@@ -303,28 +304,37 @@
     return null;
   }
 
-  // Scrolls up in partial steps, like reading back, with a random pause after each batch loads.
-  async function loadBack(sinceMs, report) {
+  // WhatsApp renders a message's content only while it is near the screen, and empties rows that scroll away.
+  // So messages are read at every scroll step and kept by id, instead of once at the end.
+  function harvest(seen) {
+    for (const m of parseAll()) if (m.id && m.text && m.time) seen.set(m.id, m);
+  }
+  const oldestSeen = (seen) => Math.min(...[...seen.values()].map((m) => m.time), Infinity);
+
+  // Scrolls up in partial steps, like reading back, until older messages load; pauses randomly after each batch.
+  // "Loaded" means the first message row changed (WhatsApp may also drop rows at the bottom, so counts can stay flat).
+  async function loadBack(sinceMs, report, seen) {
+    const firstRow = () => messageNodes()[0] || null;
     for (let round = 0; round < MAX_HISTORY_ROUNDS; round++) {
-      const oldest = parseAll().find((m) => m.time);
-      if (oldest && oldest.time < sinceMs) return 'reached';
+      harvest(seen);
+      if (oldestSeen(seen) < sinceMs) return 'reached';
       const sc = messageScroller();
       if (!sc) return 'no-scroller';
-      const before = messageNodes().length;
+      const before = firstRow();
+      const loaded = () => firstRow() !== before;
       let grown = false;
-      for (let step = 0; step < 6 && !grown; step++) {
-        sc.scrollTop = Math.max(0, sc.scrollTop - sc.clientHeight * rand(0.6, 0.95));
-        for (let t = 0; t < 12; t++) {
-          await sleep(250);
-          if (messageNodes().length > before) { grown = true; break; }
-        }
-        if (!grown && sc.scrollTop === 0) {
-          for (let t = 0; t < 12 && !grown; t++) {
-            await sleep(250);
-            grown = messageNodes().length > before;
-          }
+      for (let step = 0; step < 200 && !grown; step++) {
+        if (sc.scrollTop <= 0) {
+          // At the top: WhatsApp either fetches older messages now or there are none.
+          for (let t = 0; t < 24 && !grown; t++) { await sleep(250); grown = loaded(); }
           if (!grown) return 'start-of-history';
+          break;
         }
+        sc.scrollTop = Math.max(0, sc.scrollTop - sc.clientHeight * rand(0.6, 0.95));
+        for (let t = 0; t < 6 && !grown; t++) { await sleep(150); grown = loaded(); }
+        harvest(seen);
+        if (oldestSeen(seen) < sinceMs) return 'reached';
+        if (!grown) await pause(200, 600);
       }
       if (!grown) return 'start-of-history';
       report?.(`טוען היסטוריה (${messageNodes().length} הודעות)`);
@@ -336,9 +346,19 @@
   async function collectChat(title, sinceMs, report) {
     report?.(`פותח את "${title}"`);
     await openChat(title);
-    const how = await loadBack(sinceMs, (t) => report?.(`"${title}": ${t}`));
-    const messages = parseAll()
-      .filter((m) => m.time && m.time >= sinceMs && m.text)
+    // A chat left open from an earlier run can still be scrolled up among old messages: start from the newest,
+    // as a person does with WhatsApp's scroll-down button.
+    const sc = messageScroller();
+    if (sc) sc.scrollTop = sc.scrollHeight;
+    await pause(800, 1500); // let the newest messages render before reading them
+    if (sc) sc.scrollTop = sc.scrollHeight;
+    const seen = new Map();
+    harvest(seen);
+    const how = await loadBack(sinceMs, (t) => report?.(`"${title}": ${t}`), seen);
+    harvest(seen);
+    const messages = [...seen.values()]
+      .filter((m) => m.time >= sinceMs)
+      .sort((a, b) => a.time - b.time)
       .slice(-1500)
       .map(({ outgoing, sender, time, text, links, preview }) => ({ outgoing, sender, time, text: text.slice(0, 4000), links, preview }));
     const row = findRow(title);

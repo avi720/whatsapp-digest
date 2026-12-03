@@ -40,6 +40,8 @@ WhatsApp changes its markup without notice; these were verified against the live
 - Open chat: `#main`. Its name is `#main header span[dir="auto"]:not([title])`; in a group, a `span[title]` with commas lists the participants.
 - Messages: `#main [role="row"]`. `data-id` no longer encodes direction, so outgoing is detected by the delivery tick icons or their aria-label. Text messages carry `[data-pre-plain-text="[HH:MM, D.M.YYYY] Sender: "]`; media rows have only an `HH:MM` label and inherit the date of the previous message; rows with neither are system notices and are dropped.
 
+- Message rows are virtualized: a row keeps its `data-id` but its content is emptied once it scrolls away from the screen. `collectChat` therefore scrolls to the newest message first and reads (`harvest`) at every scroll step, keyed by `data-id`; never read the whole chat once at the end.
+
 The popup's "אבחון" button writes a structure report (counts and masked patterns, never names or text) to `host/host.log`; type a name into the popup's search box first to probe the matching chat rows. Use it before changing selectors.
 
 ## Gotcha: packaged terminals
