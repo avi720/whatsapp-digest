@@ -97,6 +97,13 @@ async function run({ chats, sinceMs, rangeLabel, model, effort = 'low' }) {
   running = true;
   const startedAt = Date.now();
   try {
+    // Check the local helper first, so a broken setup fails before any chat is opened (and marked read).
+    await setStatus({ state: 'running', text: 'בודק את התוכנית המקומית' });
+    await callHost({ type: 'check' }).catch((e) => {
+      throw new Error(/not found/i.test(e.message)
+        ? 'הדפדפן לא מוצא את התוכנית המקומית. סגור את Edge לגמרי (כולל מהמגש) ופתח מחדש; אם זה לא עוזר, הרץ שוב את install.ps1.'
+        : `התוכנית המקומית לא זמינה: ${e.message}`);
+    });
     await setStatus({ state: 'running', text: 'אוסף הודעות מוואטסאפ ווב' });
     const collected = await withWhatsappVisible(async () => {
       // One call per chat: Chrome stops a service worker whose single call runs past 5 minutes,
@@ -106,8 +113,8 @@ async function run({ chats, sinceMs, rangeLabel, model, effort = 'low' }) {
         const one = await toContent({ type: 'collect', chats: [title], sinceMs, pauseFirst: i > 0 });
         res.chats.push(...one.chats);
       }
-      await setStatus({ state: 'running', text: 'מעדכן את רשימת הצ\'אטים' });
-      const list = await toContent({ type: 'listChats', scan: true, max: 150 }).catch(() => null);
+      // Remember only the rows already on screen: scrolling the whole list just to refresh it looks robotic.
+      const list = await toContent({ type: 'listChats' }).catch(() => null);
       if (list) await rememberChats(list.chats);
       return res.chats;
     });

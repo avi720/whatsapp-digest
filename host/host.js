@@ -16,6 +16,10 @@ function log(...parts) {
   fs.appendFileSync(LOG, `${new Date().toISOString()} ${parts.map((p) => (typeof p === 'string' ? p : JSON.stringify(p))).join(' ')}\n`);
 }
 
+// Startup line: shows whether the browser launched the helper at all (no message content).
+log('start', { pid: process.pid, node: process.version, arch: process.arch, cwd: process.cwd() });
+process.on('exit', (code) => log('exit', { code }));
+
 // ---------- native messaging framing ----------
 
 function send(obj) {

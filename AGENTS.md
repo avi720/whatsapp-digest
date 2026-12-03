@@ -42,6 +42,10 @@ WhatsApp changes its markup without notice; these were verified against the live
 
 The popup's "אבחון" button writes a structure report (counts and masked patterns, never names or text) to `host/host.log`; type a name into the popup's search box first to probe the matching chat rows. Use it before changing selectors.
 
+## Gotcha: packaged terminals
+
+A shell started by a packaged Windows app (MSIX, e.g. the Claude desktop app) writes HKCU into that app's private registry copy, and every browser it launches sees that copy. So `install.ps1` run from there seems to work, and Edge launched from that shell connects, but Edge opened normally reports "native messaging host not found". `install.ps1` refuses to run in that case; run it from a normal PowerShell window.
+
 ## Conventions
 
 - `host/host.log` must never contain message text, only counts, model, timings and errors.

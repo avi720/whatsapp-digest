@@ -123,6 +123,7 @@ Pull requests that add one of these are welcome.
 | What you see | What to do |
 |---|---|
 | Red dot, "Specified native messaging host not found" | Run `install.ps1` again, then close the browser completely and reopen it. After a browser update it can keep running an old copy of the extension until a full restart. |
+| Red dot "not found" right after installing, though `install.ps1` succeeded | `install.ps1` was run from a terminal inside a packaged app (such as the Claude desktop app), which keeps its own private copy of the registry. Run it again from a normal PowerShell window. |
 | "Claude Code לא מחובר" | Run `claude auth login` in a terminal. |
 | The chat list shows chats from the previous run | The browser put the WhatsApp tab to sleep. Pressing **סכם** wakes it. |
 | A chat can't be opened or no messages are found | WhatsApp probably changed its page: press **אבחון** and look at `host/host.log`. |
