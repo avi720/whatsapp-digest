@@ -10,8 +10,9 @@ async function setStatus(status) {
 }
 
 async function whatsappTab() {
-  // With several WhatsApp tabs, use one that is not asleep (discarded), the most recently used first.
-  const tabs = await chrome.tabs.query({ url: 'https://web.whatsapp.com/*', windowType: 'normal' });
+  // A tab in a normal window or WhatsApp installed as an app (its own window). With several,
+  // use one that is not asleep (discarded), the most recently used first.
+  const tabs = await chrome.tabs.query({ url: 'https://web.whatsapp.com/*' });
   tabs.sort((a, b) => (a.discarded - b.discarded) || ((b.lastAccessed || 0) - (a.lastAccessed || 0)));
   const [tab] = tabs;
   if (!tab) throw new Error('פתח את web.whatsapp.com בטאב ב-Edge ונסה שוב');
@@ -82,13 +83,18 @@ async function rememberChats(list) {
 async function withWhatsappVisible(fn) {
   const tab = await whatsappTab();
   const [prev] = await chrome.tabs.query({ active: true, windowId: tab.windowId });
+  const prevWindow = await chrome.windows.getLastFocused().catch(() => null);
+  const win = await chrome.windows.get(tab.windowId);
   await chrome.tabs.update(tab.id, { active: true });
-  await chrome.windows.update(tab.windowId, { focused: true });
+  // An app window (WhatsApp installed from Edge) may be minimized; a minimized window does not render.
+  await chrome.windows.update(tab.windowId, win.state === 'minimized' ? { state: 'normal', focused: true } : { focused: true });
   await new Promise((r) => setTimeout(r, 800));
   try {
     return await fn();
   } finally {
     if (prev && prev.id !== tab.id) await chrome.tabs.update(prev.id, { active: true }).catch(() => {});
+    if (win.state === 'minimized') await chrome.windows.update(tab.windowId, { state: 'minimized' }).catch(() => {});
+    if (prevWindow && prevWindow.id !== tab.windowId) await chrome.windows.update(prevWindow.id, { focused: true }).catch(() => {});
   }
 }
 
