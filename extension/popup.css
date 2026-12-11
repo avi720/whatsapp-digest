@@ -16,3 +16,5 @@ body.popup { width: 340px; padding: 12px; display: flex; flex-direction: column;
 .note { margin: 0; font-size: 12px; color: var(--warn); }
 .status { margin: 0; font-size: 12px; min-height: 1em; }
 .foot { display: flex; justify-content: space-between; font-size: 13px; }
+
+.check-line { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin: 6px 0 0; }

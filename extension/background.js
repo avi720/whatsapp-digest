@@ -98,7 +98,7 @@ async function withWhatsappVisible(fn) {
   }
 }
 
-async function run({ chats, sinceMs, rangeLabel, model, effort = 'low' }) {
+async function run({ chats, sinceMs, rangeLabel, model, effort = 'low', unreadMode = false }) {
   if (running) throw new Error('כבר יש ריצה פעילה');
   running = true;
   const startedAt = Date.now();
@@ -116,7 +116,7 @@ async function run({ chats, sinceMs, rangeLabel, model, effort = 'low' }) {
       // and a slow, human-paced run over many chats can take longer than that.
       const res = { chats: [] };
       for (const [i, title] of chats.entries()) {
-        const one = await toContent({ type: 'collect', chats: [title], sinceMs, pauseFirst: i > 0 });
+        const one = await toContent({ type: 'collect', chats: [title], sinceMs, unreadMode, pauseFirst: i > 0 });
         res.chats.push(...one.chats);
       }
       // Remember only the rows already on screen: scrolling the whole list just to refresh it looks robotic.
@@ -131,7 +131,7 @@ async function run({ chats, sinceMs, rangeLabel, model, effort = 'low' }) {
     }
     await setStatus({ state: 'running', text: `${total} הודעות נאספו. Claude מסכם (${model}, מאמץ ${effort})` });
     const res = await callHost(
-      { type: 'summarize', model, effort, now: Date.now(), sinceMs, rangeLabel, chats: collected },
+      { type: 'summarize', model, effort, now: Date.now(), sinceMs, rangeLabel, unreadMode, chats: collected },
       (text) => setStatus({ state: 'running', text })
     );
     const entry = {
@@ -141,7 +141,7 @@ async function run({ chats, sinceMs, rangeLabel, model, effort = 'low' }) {
       effort,
       rangeLabel,
       sinceMs,
-      chats: collected.map((c) => ({ title: c.title, community: c.community, isGroup: c.isGroup, count: c.messages.length, loaded: c.loaded })),
+      chats: collected.map((c) => ({ title: c.title, community: c.community, isGroup: c.isGroup, count: c.messages.length, loaded: c.loaded, unread: c.unread })),
       durationMs: Date.now() - startedAt,
       result: res.result,
     };

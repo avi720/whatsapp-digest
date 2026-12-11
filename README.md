@@ -68,6 +68,8 @@ Pin the extension to the toolbar so it is one click away.
 1. Click the extension's button. The green dot means the local helper and Claude Code are reachable.
 2. Choose the **model** (Haiku is fastest, Opus is the most thorough), the **effort** (low is the default and
    is enough for most chats) and **how far back** to look.
+   Tick **from the first unread message** to read chats that have unread messages from their first unread
+   message instead; the other chats still use the time range.
 3. Tick one or more chats. Type in the search box to filter; groups inside a community show the community
    name under them.
 4. Press **סכם**. The extension switches to the WhatsApp tab for a few seconds, reads the chats, switches back,

@@ -128,14 +128,15 @@ const stamp = (ms) => {
 };
 const WEEKDAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 
-function buildPrompt({ now, rangeLabel, chats }) {
+function buildPrompt({ now, rangeLabel, unreadMode, chats }) {
   const lines = [
-    `Now: ${stamp(now)} (יום ${WEEKDAYS[new Date(now).getDay()]}). Period: ${rangeLabel}.`,
+    `Now: ${stamp(now)} (יום ${WEEKDAYS[new Date(now).getDay()]}). Period: ${rangeLabel}${unreadMode ? '; chats marked "unread messages" cover only the messages the user had not read yet' : ''}.`,
     `Chats the user selected (${chats.length}): ${chats.map((c) => c.title).join(' | ')}. Other chats were not included.`,
     '',
   ];
   for (const c of chats) {
-    lines.push(`=== chat: ${c.title} (${c.isGroup ? 'group' : 'private'}${c.community ? `, in community ${c.community}` : ''}) ===`);
+    const scope = c.unread ? `, only its ${c.unread} unread messages` : '';
+    lines.push(`=== chat: ${c.title} (${c.isGroup ? 'group' : 'private'}${c.community ? `, in community ${c.community}` : ''}${scope}) ===`);
     for (const m of c.messages) {
       const links = m.links?.length ? ` [links: ${m.links.join(' ')}${m.preview ? ` | preview: ${m.preview}` : ''}]` : '';
       lines.push(`[${stamp(m.time)}] ${m.outgoing ? 'אני' : m.sender || c.title}: ${m.text.replace(/\n/g, ' ⏎ ')}${links}`);

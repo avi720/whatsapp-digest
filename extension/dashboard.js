@@ -85,7 +85,7 @@ function chatCard(c, stats) {
   const card = el('div', 'card chat-sum');
   const h = el('h3');
   h.append(el('span', null, c.chat));
-  const tags = [stats?.community ? `קהילת ${stats.community}` : null, c.isGroup ? 'קבוצה' : null, stats ? `${stats.count} הודעות` : null].filter(Boolean).join(' · ');
+  const tags = [stats?.community ? `קהילת ${stats.community}` : null, c.isGroup ? 'קבוצה' : null, stats ? `${stats.count} הודעות${stats.unread ? ' שלא נקראו' : ''}` : null].filter(Boolean).join(' · ');
   if (tags) h.append(el('span', 'meta', tags));
   card.append(h, el('p', null, c.summary));
   if (c.highlights?.length) {

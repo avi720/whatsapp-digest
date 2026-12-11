@@ -121,8 +121,9 @@
     return have === want || (Math.min(have.length, want.length) >= 4 && (have.includes(want) || want.includes(have)));
   }
 
+  // Returns the chat's unread count as its row showed it just before opening (opening clears it).
   async function openChat(title) {
-    if (isOpen(title)) return;
+    if (isOpen(title)) return 0;
     const pane = chatPane();
     if (!pane) throw new Error('רשימת השיחות לא נמצאה');
     // Rows already rendered first; only if the chat is further down, scroll there at a reading pace.
@@ -140,12 +141,13 @@
           await pause(300, 700);
         }
         await pause(400, 1100); // the moment a person spends finding the row
+        const unread = rowUnread(row);
         clickRow(row);
         for (let t = 0; t < 40; t++) {
           await sleep(200);
-          if (isOpen(title) && messageNodes().length) return;
+          if (isOpen(title) && messageNodes().length) return unread;
         }
-        if (isOpen(title)) return; // empty chat
+        if (isOpen(title)) return unread; // empty chat
         const why = { main: !!document.querySelector('#main'), header: !!openChatTitle(), msgs: messageNodes().length };
         throw new Error(`לא הצלחתי לפתוח את "${title}" (${JSON.stringify(why)})`);
       }
@@ -313,11 +315,13 @@
 
   // Scrolls up in partial steps, like reading back, until older messages load; pauses randomly after each batch.
   // "Loaded" means the first message row changed (WhatsApp may also drop rows at the bottom, so counts can stay flat).
-  async function loadBack(sinceMs, report, seen) {
+  // Stops once a message older than sinceMs is seen or, with minCount, once that many messages are seen.
+  async function loadBack(sinceMs, report, seen, minCount = 0) {
+    const enough = () => (minCount ? seen.size >= minCount : oldestSeen(seen) < sinceMs);
     const firstRow = () => messageNodes()[0] || null;
     for (let round = 0; round < MAX_HISTORY_ROUNDS; round++) {
       harvest(seen);
-      if (oldestSeen(seen) < sinceMs) return 'reached';
+      if (enough()) return 'reached';
       const sc = messageScroller();
       if (!sc) return 'no-scroller';
       const before = firstRow();
@@ -333,7 +337,7 @@
         sc.scrollTop = Math.max(0, sc.scrollTop - sc.clientHeight * rand(0.6, 0.95));
         for (let t = 0; t < 6 && !grown; t++) { await sleep(150); grown = loaded(); }
         harvest(seen);
-        if (oldestSeen(seen) < sinceMs) return 'reached';
+        if (enough()) return 'reached';
         if (!grown) await pause(200, 600);
       }
       if (!grown) return 'start-of-history';
@@ -343,9 +347,11 @@
     return 'max-rounds';
   }
 
-  async function collectChat(title, sinceMs, report) {
+  // unreadMode: a chat with unread messages is read from its first unread message instead of from sinceMs.
+  async function collectChat(title, sinceMs, report, unreadMode = false) {
     report?.(`פותח את "${title}"`);
-    await openChat(title);
+    const badge = await openChat(title);
+    const unread = unreadMode ? badge : 0;
     // A chat left open from an earlier run can still be scrolled up among old messages: start from the newest,
     // as a person does with WhatsApp's scroll-down button.
     const sc = messageScroller();
@@ -354,15 +360,14 @@
     if (sc) sc.scrollTop = sc.scrollHeight;
     const seen = new Map();
     harvest(seen);
-    const how = await loadBack(sinceMs, (t) => report?.(`"${title}": ${t}`), seen);
+    const how = await loadBack(sinceMs, (t) => report?.(`"${title}": ${t}`), seen, unread);
     harvest(seen);
-    const messages = [...seen.values()]
-      .filter((m) => m.time >= sinceMs)
-      .sort((a, b) => a.time - b.time)
+    const sorted = [...seen.values()].sort((a, b) => a.time - b.time);
+    const messages = (unread ? sorted.slice(-unread) : sorted.filter((m) => m.time >= sinceMs))
       .slice(-1500)
       .map(({ outgoing, sender, time, text, links, preview }) => ({ outgoing, sender, time, text: text.slice(0, 4000), links, preview }));
     const row = findRow(title);
-    return { title, community: row ? rowInfo(row).community : '', isGroup: openChatIsGroup(), loaded: how, messages };
+    return { title, community: row ? rowInfo(row).community : '', isGroup: openChatIsGroup(), loaded: how, unread, messages };
   }
 
   // ---------- diagnostics (structure only, never names or message text) ----------
@@ -446,7 +451,7 @@
               report(`הפסקה קצרה לפני "${title}"`);
               await pause(5000, 15000);
             }
-            chats.push(await collectChat(title, msg.sinceMs, report));
+            chats.push(await collectChat(title, msg.sinceMs, report, msg.unreadMode));
           }
           return { ok: true, chats };
         }

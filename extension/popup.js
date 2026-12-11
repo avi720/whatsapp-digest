@@ -13,13 +13,14 @@ async function loadPrefs() {
   $('effort').value = prefs.effort || 'low';
   $('range').value = prefs.range || '24h';
   if (prefs.since) $('since').value = prefs.since;
+  $('unreadMode').checked = !!prefs.unreadMode;
   $('since').hidden = $('range').value !== 'custom';
   selected = new Set(prefs.selected || []);
 }
 
 function savePrefs() {
   chrome.storage.local.set({
-    prefs: { model: $('model').value, effort: $('effort').value, range: $('range').value, since: $('since').value, selected: [...selected] },
+    prefs: { model: $('model').value, effort: $('effort').value, range: $('range').value, since: $('since').value, unreadMode: $('unreadMode').checked, selected: [...selected] },
   });
 }
 
@@ -114,6 +115,7 @@ $('range').addEventListener('change', () => {
   savePrefs();
 });
 $('since').addEventListener('change', savePrefs);
+$('unreadMode').addEventListener('change', savePrefs);
 $('filter').addEventListener('input', renderChats);
 $('reload').addEventListener('click', loadChats);
 $('clearSel').addEventListener('click', () => {
@@ -140,7 +142,7 @@ $('run').addEventListener('click', async () => {
     sinceMs = Date.now() - RANGES[range];
   }
   showStatus({ state: 'running', text: 'מתחיל' });
-  const res = await send({ type: 'run', chats: [...selected], sinceMs, rangeLabel, model: $('model').value, effort: $('effort').value });
+  const res = await send({ type: 'run', chats: [...selected], sinceMs, rangeLabel, model: $('model').value, effort: $('effort').value, unreadMode: $('unreadMode').checked });
   if (!res.ok) showStatus({ state: 'error', text: res.error });
 });
 
