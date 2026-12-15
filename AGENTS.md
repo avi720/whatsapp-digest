@@ -42,6 +42,8 @@ WhatsApp changes its markup without notice; these were verified against the live
 
 - Message rows are virtualized: a row keeps its `data-id` but its content is emptied once it scrolls away from the screen. `collectChat` therefore scrolls to the newest message first and reads (`harvest`) at every scroll step, keyed by `data-id`; never read the whole chat once at the end.
 
+- With unread mode, the boundary is WhatsApp's "N unread messages" divider (`unreadBoundary`), read right after opening the chat; the badge number is only the fallback, since it does not match the number of readable rows. `host.log` records per chat whether the divider was found and the first and last message times.
+
 The popup's "אבחון" button writes a structure report (counts and masked patterns, never names or text) to `host/host.log`; type a name into the popup's search box first to probe the matching chat rows. Use it before changing selectors.
 
 ## Gotcha: packaged terminals

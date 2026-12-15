@@ -313,11 +313,43 @@
   }
   const oldestSeen = (seen) => Math.min(...[...seen.values()].map((m) => m.time), Infinity);
 
+  const nodeId = (n) => n?.getAttribute('data-id') || n?.querySelector('[data-id]')?.getAttribute('data-id') || '';
+
+  // A chat opened with unread messages shows an "N unread messages" divider above the first of them. That is a
+  // better boundary than the badge number, which also counts things that are not one readable row each
+  // (deleted messages, every photo of an album), so counting up to it reads too far back.
+  const UNREAD_DIVIDER = /^(\d+\s*)?(unread messages?|(הודעה|הודעות)( אחת)? שלא נקרא(ה|ו))$/i;
+
+  // Returns the id of the first unread message and the ids of the loaded messages above it, or null.
+  function unreadBoundary() {
+    const divider = [...document.querySelectorAll('#main span, #main div')].find((e) => !e.children.length &&
+      !e.closest('header, footer, .copyable-text, .selectable-text, [data-pre-plain-text]') &&
+      UNREAD_DIVIDER.test(e.textContent.replace(BIDI, '').trim()));
+    if (!divider) return null;
+    const nodes = messageNodes();
+    const first = nodes.findIndex((n) => n.contains(divider) || divider.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING);
+    if (first < 0) return null;
+    return { firstId: nodeId(nodes[first]), before: new Set(nodes.slice(0, first).map(nodeId)) };
+  }
+
+  // Jumps to the bottom until no newer message shows up: a chat with many unread messages opens in its
+  // middle, and the newest ones are only loaded as the bottom is reached.
+  async function scrollToNewest() {
+    let last = null;
+    for (let i = 0; i < 20; i++) {
+      const sc = messageScroller();
+      if (sc) sc.scrollTop = sc.scrollHeight;
+      await pause(800, 1500); // let the newest messages render before reading them
+      const id = nodeId(messageNodes().at(-1));
+      if (id === last) return;
+      last = id;
+    }
+  }
+
   // Scrolls up in partial steps, like reading back, until older messages load; pauses randomly after each batch.
   // "Loaded" means the first message row changed (WhatsApp may also drop rows at the bottom, so counts can stay flat).
-  // Stops once a message older than sinceMs is seen or, with minCount, once that many messages are seen.
-  async function loadBack(sinceMs, report, seen, minCount = 0) {
-    const enough = () => (minCount ? seen.size >= minCount : oldestSeen(seen) < sinceMs);
+  // Stops once enough() says the messages read so far reach far enough back.
+  async function loadBack(enough, report, seen) {
     const firstRow = () => messageNodes()[0] || null;
     for (let round = 0; round < MAX_HISTORY_ROUNDS; round++) {
       harvest(seen);
@@ -341,7 +373,7 @@
         if (!grown) await pause(200, 600);
       }
       if (!grown) return 'start-of-history';
-      report?.(`טוען היסטוריה (${messageNodes().length} הודעות)`);
+      report?.(`טוען היסטוריה (נקראו ${seen.size} הודעות, עד ${new Date(oldestSeen(seen)).toLocaleDateString('he-IL')})`);
       await pause(1500, 4000);
     }
     return 'max-rounds';
@@ -352,22 +384,36 @@
     report?.(`פותח את "${title}"`);
     const badge = await openChat(title);
     const unread = unreadMode ? badge : 0;
-    // A chat left open from an earlier run can still be scrolled up among old messages: start from the newest,
-    // as a person does with WhatsApp's scroll-down button.
-    const sc = messageScroller();
-    if (sc) sc.scrollTop = sc.scrollHeight;
-    await pause(800, 1500); // let the newest messages render before reading them
-    if (sc) sc.scrollTop = sc.scrollHeight;
+    // Look for the unread divider now, while the chat is still where WhatsApp opened it.
+    let boundary = null;
+    if (unread) {
+      await pause(600, 1200);
+      boundary = unreadBoundary();
+    }
+    // The chat may be opened at its first unread message, or left scrolled up from an earlier run: start from
+    // the newest, as a person does with WhatsApp's scroll-down button.
+    await scrollToNewest();
     const seen = new Map();
     harvest(seen);
-    const how = await loadBack(sinceMs, (t) => report?.(`"${title}": ${t}`), seen, unread);
+    const passedDivider = () => seen.has(boundary.firstId) || [...boundary.before].some((id) => seen.has(id));
+    const enough = boundary ? passedDivider : unread ? () => seen.size >= unread : () => oldestSeen(seen) < sinceMs;
+    const how = await loadBack(enough, (t) => report?.(`"${title}": ${t}`), seen);
     harvest(seen);
     const sorted = [...seen.values()].sort((a, b) => a.time - b.time);
-    const messages = (unread ? sorted.slice(-unread) : sorted.filter((m) => m.time >= sinceMs))
+    let wanted;
+    if (boundary) {
+      // The time of the first unread message; if it has no readable content, that of the last read one.
+      const from = seen.get(boundary.firstId)?.time ??
+        Math.max(0, ...sorted.filter((m) => boundary.before.has(m.id)).map((m) => m.time));
+      wanted = sorted.filter((m) => m.time >= from && !boundary.before.has(m.id));
+    } else {
+      wanted = unread ? sorted.slice(-unread) : sorted.filter((m) => m.time >= sinceMs);
+    }
+    const messages = wanted
       .slice(-1500)
       .map(({ outgoing, sender, time, text, links, preview }) => ({ outgoing, sender, time, text: text.slice(0, 4000), links, preview }));
     const row = findRow(title);
-    return { title, community: row ? rowInfo(row).community : '', isGroup: openChatIsGroup(), loaded: how, unread, messages };
+    return { title, community: row ? rowInfo(row).community : '', isGroup: openChatIsGroup(), loaded: how, unread, divider: !!boundary, messages };
   }
 
   // ---------- diagnostics (structure only, never names or message text) ----------

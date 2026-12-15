@@ -208,7 +208,13 @@ async function handle(msg) {
     const effort = ALLOWED_EFFORTS.has(msg.effort) ? msg.effort : 'low';
     const prompt = buildPrompt(msg);
     const count = msg.chats.reduce((n, c) => n + c.messages.length, 0);
-    log('summarize', { model, effort, chats: msg.chats.length, messages: count, promptChars: prompt.length });
+    // Counts and times only, to diagnose how far back each chat was read.
+    const collected = msg.chats.map((c) => ({
+      messages: c.messages.length, unread: c.unread, divider: c.divider, loaded: c.loaded,
+      from: c.messages.length ? stamp(c.messages[0].time) : null,
+      to: c.messages.length ? stamp(c.messages.at(-1).time) : null,
+    }));
+    log('summarize', { model, effort, chats: msg.chats.length, messages: count, promptChars: prompt.length, collected });
     send({ type: 'progress', text: `Claude ${model} מסכם ${count} הודעות` });
     const t0 = Date.now();
     const args = [
